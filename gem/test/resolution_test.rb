@@ -127,12 +127,10 @@ class ResolutionTest < Minitest::Test
     assert_raises(FrozenError) { value["base"] = 99 }
   end
 
-  # The resolver is intentionally more general than the v1 write rule: stored
-  # partial scopes (subset of declared dimensions) already resolve with
-  # most-specific-wins, ties broken by declared dimension order. Exercised
-  # directly against a hand-built snapshot because the write path does not
-  # allow partials yet.
-  def test_future_partial_scopes_most_specific_wins
+  # Stored partial scopes (a subset of declared dimensions) resolve with
+  # most-specific-wins, ties broken by declared dimension order — whether or
+  # not the dial still declares partial_scopes.
+  def test_partial_scopes_most_specific_wins
     definition = Dials.registry.fetch(:free_delivery_threshold)
     snapshot = Dials::Snapshot.new(
       globals: { free_delivery_threshold: 60 },
@@ -158,7 +156,7 @@ class ResolutionTest < Minitest::Test
     assert_equal 60, resolve.call({ market: "NG", platform: "web" })
   end
 
-  def test_future_partial_tie_breaks_by_declared_dimension_order
+  def test_partial_tie_breaks_by_declared_dimension_order
     definition = Dials.registry.fetch(:free_delivery_threshold) # declares market, then platform
     snapshot = Dials::Snapshot.new(
       globals: {},

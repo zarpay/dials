@@ -33,12 +33,6 @@ class WritesTest < Minitest::Test
     end
   end
 
-  def test_set_with_partial_scope_rejected_in_v1
-    assert_raises(Dials::InvalidScope) do
-      Dials.set(:free_delivery_threshold, 10, scope: { market: "KE" }, actor: ACTOR)
-    end
-  end
-
   def test_changes_are_logged_newest_first_with_attribution
     Dials.set(:merchant_fee_bps, 150, actor: ACTOR)
     Dials.set(:merchant_fee_bps, 90, scope: { market: "KE" }, actor: ACTOR)

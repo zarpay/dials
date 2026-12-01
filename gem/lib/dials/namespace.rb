@@ -250,7 +250,8 @@ module Dials
 
     # Store an override by key — the primitive under the generated
     # adjust_<key> methods. With no scope, overrides the global; with a
-    # scope, creates or updates the override for exactly that scope. The
+    # scope, creates or updates the override for exactly that scope, which
+    # names every dimension unless the dial declares partial_scopes. The
     # value is validated against the dial's type and schema; `actor:` is
     # required and lands in the change log.
     #
@@ -272,7 +273,7 @@ module Dials
       else
         raise InvalidScope, "dial #{definition.key} declares no dimensions" unless definition.dimensions?
 
-        normalized = Scope.validate!(definition, scope, exact: true)
+        normalized = Scope.validate!(definition, scope, exact: !definition.partial_scopes?)
         canonical = Scope.canonical(normalized)
       end
       _old, written = store.set_override(definition.key, canonical, value, actor_attrs,
@@ -288,7 +289,9 @@ module Dials
     # clear_<key> methods — returning resolution to the next layer down: a
     # cleared scoped override inherits the global; a cleared global inherits the
     # code default. Returns true if an override existed. Clearing what is not
-    # there is a no-op (and logs nothing).
+    # there is a no-op (and logs nothing). Any subset of the dimensions may be
+    # named, so a partial override stays removable after its dial drops
+    # partial_scopes.
     #
     # `expected_version:` works exactly as on set — the staleness check runs
     # even when the clear would be a no-op (a page that shows an override
@@ -303,7 +306,7 @@ module Dials
       if scope.nil? || scope.empty?
         canonical = Scope::GLOBAL
       else
-        normalized = Scope.validate!(definition, scope, exact: true)
+        normalized = Scope.validate!(definition, scope, exact: false)
         canonical = Scope.canonical(normalized)
       end
       removed, written = store.clear_override(definition.key, canonical, actor_attrs,

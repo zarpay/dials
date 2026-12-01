@@ -20,6 +20,11 @@ module Dials
   #          with none is global-only by construction, and adding the
   #          declaration belongs in the same change as the code that reads
   #          the dimensioned value.
+  # partial_scopes:: when true, a write may name any non-empty subset of
+  #          the dimensions ({ plan: "pro" } covers every market), and
+  #          the most specific stored scope wins on read (see Resolver).
+  #          Reads still name every dimension. Needs two or more dimensions:
+  #          with one, the only partial scope is the global.
   class Definition
     TYPES = %i[boolean integer float string json].freeze
 
@@ -37,7 +42,7 @@ module Dials
     attr_reader :key, :default, :type, :label, :unit, :description, :dimensions, :schema
 
     def initialize(key, default:, type:, label: nil, unit: nil, description: nil,
-                   dimensions: nil, validate: nil, **constraints)
+                   dimensions: nil, partial_scopes: false, validate: nil, **constraints)
       @key = key.to_sym
       @type = type.to_sym
       @label = label || @key.to_s.tr("_", " ").capitalize
@@ -50,6 +55,7 @@ module Dials
 
       @schema = Schema.new(@key, @type, constraints)
       @dimensions = build_dimensions(dimensions)
+      @partial_scopes = partial_scopes
       @default = default
 
       # Validate BEFORE freezing: a default that fails validation (including
@@ -71,6 +77,10 @@ module Dials
 
     def dimension_names
       dimensions.map(&:name)
+    end
+
+    def partial_scopes?
+      @partial_scopes
     end
 
     # The declaration as a JSON Schema fragment — what an admin surface (or
@@ -173,6 +183,13 @@ module Dials
       if names.include?(:expected_version)
         raise InvalidDefinition,
               "#{key}: expected_version is a reserved dimension name (it means stale-write protection on every write)"
+      end
+
+      unless [true, false].include?(@partial_scopes)
+        raise InvalidDefinition, "#{key}: partial_scopes must be true or false"
+      end
+      if @partial_scopes && names.length < 2
+        raise InvalidDefinition, "#{key}: partial_scopes needs two or more dimensions (with one, the only partial scope is the global)"
       end
 
       if @validate && !@validate.respond_to?(:call)
