@@ -12,10 +12,9 @@ module Dials
   # cosmetically different spelling. Uniqueness lives on (key, canonical
   # scope) in whatever store persists it.
   #
-  # v1 write rule: a scoped override names ALL of its dial's declared
-  # dimensions (exact scope). The matching code in Resolver is already
-  # general (subset match, most-specific wins), so partial scopes are a
-  # planned write-side relaxation, not a redesign. See docs/design.
+  # A read names ALL of its dial's declared dimensions (exact scope). A write
+  # does too, unless the dial declares partial_scopes; then any non-empty
+  # subset is stored, and Resolver's subset match picks the most specific.
   module Scope
     # The canonical encoding of the EMPTY scope — what Scope.canonical({})
     # returns. Storage uses it as the scope of a global override: a global is
@@ -66,9 +65,8 @@ module Dials
     end
 
     # Validate a scope against a definition. `exact:` requires every declared
-    # dimension to be present (the v1 rule for both reads and writes);
-    # without it, any subset of declared dimensions passes (the future
-    # partial-scope rule). Raises InvalidScope; returns the normalized hash.
+    # dimension to be present; without it, any subset of declared dimensions
+    # passes. Raises InvalidScope; returns the normalized hash.
     def validate!(definition, scope, exact: true)
       normalized = normalize(scope)
 

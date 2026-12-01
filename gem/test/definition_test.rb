@@ -17,6 +17,16 @@ class DefinitionTest < Minitest::Test
     assert_equal :json, build(:e, { "a" => 1 }, type: :json).type
   end
 
+  def test_partial_scopes_needs_two_dimensions
+    assert_raises(Dials::InvalidDefinition) { build(partial_scopes: true) }
+    assert_raises(Dials::InvalidDefinition) { build(partial_scopes: true, dimensions: %i[market]) }
+    assert build(partial_scopes: true, dimensions: %i[market platform]).partial_scopes?
+  end
+
+  def test_partial_scopes_must_be_boolean
+    assert_raises(Dials::InvalidDefinition) { build(partial_scopes: "yes", dimensions: %i[market platform]) }
+  end
+
   def test_unknown_type_raises
     assert_raises(Dials::InvalidDefinition) { build(type: :decimal) }
   end

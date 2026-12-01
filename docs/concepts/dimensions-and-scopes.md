@@ -52,9 +52,10 @@ The same rule protects global-only dials: a kill switch declared
 without `dimensions:` *cannot* be half-off in one market, even by a determined
 operator with production console access to the API.
 
-## The exact-scope rule (v1)
+## The exact-scope rule
 
-Both reads and writes must name **every** declared dimension:
+Reads, and writes to a dial without `partial_scopes:`, must name **every**
+declared dimension:
 
 ```ruby
 Dials.free_delivery_threshold(market: "KE", platform: "ios")   # ✓
@@ -65,7 +66,8 @@ Dials.signups_enabled(market: "KE")                            # InvalidScope
 
 One sentence to remember: **a scoped override matches exactly, or you get the
 global.** No precedence table, no "which partial wins" question, nothing to
-misremember at 2am.
+misremember at 2am. That holds for every dial that doesn't opt into partial
+scopes.
 
 ## No scope to give: `Dials.global`
 
@@ -90,24 +92,36 @@ Stored scopes are canonicalized — keys sorted, values stringified — so
 are one scope, enforced by a unique index on `(dial_id, scope)`. A scope
 written once can never be re-stored under a cosmetically different spelling.
 
-## The path to partial scopes (if ever needed)
+## Partial scopes
 
-Sometimes you will want `{ market: "KE" }` to cover every platform without
-writing three rows. That is a **partial scope**, and the gem is built so
-adding it later is a write-side relaxation, not a redesign:
+Some dials fan out too far for one row per full scope: a discount set per
+`(plan, market)` that should be 50% for one plan in every market
+would need a row per country. Declare such a dial with `partial_scopes: true`
+and a write may name any non-empty subset of its dimensions:
 
-- The resolver already implements the general rule: a stored scope matches a
-  request when every pair it names appears in the request; the **most
-  specific** match (most dimensions named) wins; ties break by the dial's
-  declared dimension order (declare `market` before `platform` and the
-  market partial outranks the platform partial).
-- The storage model (canonical scope strings) represents partial scopes
-  today.
-- Only `Scope.validate!(..., exact: true)` on the write path stands between
-  v1 and partials — and the resolver's partial-scope behavior is already
-  pinned by the gem's tests.
+```ruby
+dial :discount_bps, default: 0, type: :integer, partial_scopes: true,
+     dimensions: { plan: %w[basic pro], market: -> { Market.codes } }
 
-v1 ships exact-only because partial precedence is a concept operators must
-hold in their heads, and the right time to charge that cost is when a real
-need arrives — not before. Whether it ever ships is tracked in
-[Possible Enhancements](/design/possible-enhancements).
+Dials.adjust_discount_bps(5_000, actor: admin, plan: "pro")               # pro, every market
+Dials.adjust_discount_bps(2_000, actor: admin, plan: "pro", market: "NG") # pro in NG
+Dials.discount_bps(plan: "pro", market: "KE")  # => 5000
+Dials.discount_bps(plan: "pro", market: "NG")  # => 2000
+```
+
+Reads still name every dimension. A stored scope matches a read when every
+pair it names appears in the read, and among matches:
+
+1. The **most specific** wins: the one naming the most dimensions.
+2. Ties break by the dial's **declared dimension order**. Declare `plan`
+   before `market` and `{ plan: "pro" }` outranks `{ market: "KE" }` for
+   a pro subscriber in KE.
+3. No match falls through to the global, then the code default.
+
+Rule 2 is the one operators have to hold in their heads, so declare the
+dimension operators think of first, first. Partial scopes need two or more
+dimensions: with one, the only partial scope is the global.
+
+A clear may name any subset of the dimensions on every dial, so a partial
+override stays removable after its dial drops `partial_scopes:`; until it is
+cleared, it keeps resolving.

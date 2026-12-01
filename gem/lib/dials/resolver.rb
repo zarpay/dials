@@ -7,10 +7,9 @@ module Dials
   # matches a request when every pair it names is present in the request
   # (subset match), and the most specific match — the one naming the most
   # dimensions — wins, with ties broken by the dial's declared dimension
-  # order. Under the v1 write rule (stored scopes always name every declared
-  # dimension) this degenerates to exact-match-or-global, but relaxing the
-  # write rule later enables partial scopes ({market: "KE"} covering every
-  # platform) with no change here.
+  # order. A dial without partial_scopes stores only full scopes, so for it
+  # this is exact-match-or-global; with partial_scopes, {market: "KE"} covers
+  # every platform in KE.
   module Resolver
     module_function
 

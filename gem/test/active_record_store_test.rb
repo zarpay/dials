@@ -34,6 +34,17 @@ class ActiveRecordStoreTest < Minitest::Test
     assert_equal 100, Dials.get(:merchant_fee_bps, market: "KE")
   end
 
+  def test_partial_scope_round_trips_through_the_table
+    Dials.define do
+      dial :discount_bps, default: 0, type: :integer, partial_scopes: true,
+           dimensions: { plan: { enum: %w[pro] }, market: { enum: %w[KE NG] } }
+    end
+    Dials.set(:discount_bps, 5_000, scope: { plan: "pro" }, actor: ACTOR)
+    Dials.reset_cache!
+
+    assert_equal 5_000, Dials.get(:discount_bps, plan: "pro", market: "NG")
+  end
+
   def test_no_rows_until_first_override
     Dials.get(:merchant_fee_bps, market: "KE")
     assert_equal 0, entries.count

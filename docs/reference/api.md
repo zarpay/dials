@@ -7,7 +7,7 @@
 Runs the block against the registry. Blocks accumulate; a duplicate key
 raises `Dials::DuplicateDial` at boot.
 
-### `dial(key, default:, type:, label: nil, unit: nil, description: nil, dimensions: nil, validate: nil, **constraints)`
+### `dial(key, default:, type:, label: nil, unit: nil, description: nil, dimensions: nil, partial_scopes: false, validate: nil, **constraints)`
 
 Declares one dial (inside a `define` block). Raises
 `Dials::InvalidDefinition` at boot when the declaration is malformed, a
@@ -30,6 +30,7 @@ namespace (`:store`, `:cache`, `:changes`, ...) — that raises at boot.
 | `unit:` | String | no | display metadata (`"bps"`, `"cents"`, `"hours"`) |
 | `description:` | String | no | shown on admin surfaces; write one |
 | `dimensions:` | Hash or Array | no | dimensions; see below |
+| `partial_scopes:` | Boolean | no | lets a write name a subset of the dimensions; needs two or more. See [Dimensions and Scopes](/concepts/dimensions-and-scopes#partial-scopes) |
 | `validate:` | callable | no | escape hatch for rules a schema cannot express; returns truthy for storable. Not serializable — prefer the schema keywords |
 | *constraints* | keywords | no | value constraints in JSON Schema's vocabulary; see below |
 
@@ -207,8 +208,10 @@ Dials.adjust_checkout_fee_bps(300, actor: current_admin)                # global
 Dials.adjust_checkout_fee_bps(120, actor: current_admin, market: "BD")  # scoped
 ```
 
-Stores an override — global with no scope keywords, scoped with them.
-Validates type, schema, and scope; requires `actor:` (which is why `actor`
+Stores an override — global with no scope keywords, scoped with them. The
+scope names every declared dimension, or any non-empty subset of them on a
+dial declared with `partial_scopes: true`. Validates type, schema, and
+scope; requires `actor:` (which is why `actor`
 is a reserved dimension name). Appends to the change log and busts the local
 cache. Raises `Dials::InvalidValue`, `Dials::InvalidScope`,
 `Dials::MissingActor`.
@@ -259,7 +262,9 @@ operator decide again; retrying automatically would defeat the mechanism
 
 The generated remover. Removes an override; resolution falls to the next
 layer down. Returns whether an override existed; clearing nothing is a
-silent no-op (no log entry).
+silent no-op (no log entry). The scope may name any subset of the
+dimensions on every dial, so a partial override stays removable after its
+dial drops `partial_scopes:`.
 
 ### `Dials.set(key, value, actor:, scope: nil)` / `Dials.clear(key, actor:, scope: nil)`
 

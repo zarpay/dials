@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+- **Partial scopes.** A dial declared with `partial_scopes: true` (two or
+  more dimensions) accepts writes naming any non-empty subset of its
+  dimensions: `Dials.adjust_discount_bps(5_000, actor:, plan: "pro")`
+  covers every market. Reads still name every dimension; the most specific
+  stored scope wins, ties broken by declared dimension order. No migration:
+  the table already stores partial scopes.
+- `clear` accepts any subset of a dial's dimensions on every dial, so a
+  partial override stays removable after its dial drops `partial_scopes:`.
+
 ## [0.4.0] - 2026-09-09
 
 - **Namespaces.** A subsystem can own its dials:

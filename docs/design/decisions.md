@@ -50,9 +50,9 @@ bookkeeping:
 - **No nullable `value` column.** Unified, a "set" row always carries a
   value, so NULL-vs-false can never be confused anywhere — a clear is an
   explicit event row, never an ambiguous NULL state.
-- **The planned partial-scopes future lands on this shape.** Under
-  "most-specific scope wins", the global is literally the empty partial
-  scope; the unified table makes storage match the resolution model exactly.
+- **Partial scopes land on this shape.** Under "most-specific scope wins",
+  the global is literally the empty partial scope; the unified table makes
+  storage match the resolution model exactly.
 
 Two cautions, kept deliberately visible: uniqueness on `(key, scope)` is
 textual under the column collation (canonical encoding makes gem writes
@@ -144,17 +144,18 @@ freshness mechanism watches *exactly* the writes the gem performs — and
 defines the escape hatch's cost: writes bypassing the gem are invisible to
 the probe and need `Dials.reload!`.
 
-## Exact scopes now, partial scopes designed-for
+## Exact scopes by default, partial scopes per dial
 
 Multi-dimension dials raise the precedence question (does `{market: KE}`
-beat `{platform: ios}`?). v1 refuses to make operators learn a precedence
-table: a scoped override names every declared dimension, and either matches
-exactly or the global serves. But the resolver already implements the
-general rule (subset match, most-specific wins, ties by declared dimension
-order), the canonical-scope storage already represents partials, and the
-gem's tests already pin the partial behavior — so enabling partials later
-is deleting a write-side restriction, not a migration. See
-[Dimensions and Scopes](/concepts/dimensions-and-scopes).
+beat `{platform: ios}`?). By default a dial refuses to make operators learn
+a precedence table: a scoped override names every declared dimension, and
+either matches exactly or the global serves. A dial whose fan-out makes that
+painful (a plan across every ISO market) opts in with
+`partial_scopes: true`, and pays for it with the precedence rule: subset
+match, most-specific wins, ties by declared dimension order. The opt-in is
+per dial so that cost lands only where the fan-out justifies it. Reads stay
+exact on every dial, so code can never ask a partial question by accident.
+See [Dimensions and Scopes](/concepts/dimensions-and-scopes#partial-scopes).
 
 ## Scope-in-one-column (JSON text), not one column per dimension
 

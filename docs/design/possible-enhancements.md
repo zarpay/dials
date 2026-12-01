@@ -9,26 +9,6 @@ open questions are recorded here.
 None of this is a commitment. The gem stays small until a concrete use case
 forces a decision.
 
-## Partial scopes
-
-**The idea.** A dial declares `dimensions: { market: ..., platform: ... }` and
-an operator writes an override for `{ market: "KE" }` alone — meaning "KE,
-every platform" — instead of one row per platform.
-
-**What already exists.** More than you'd expect: the resolver already
-implements the general matching rule (a stored scope matches when every pair
-it names appears in the request; most dimensions named wins; ties break by
-the dial's declared dimension order), the canonical-scope storage represents
-partial scopes today, and the gem's test suite pins the partial-scope
-resolution behavior. Shipping this is deleting the `exact: true` restriction
-on the **write** path, plus admin-surface affordances.
-
-**Why it waits.** Precedence is a concept operators must hold in their
-heads — "which override wins here and why" stops being a one-sentence
-answer. Until a dial exists whose scope fan-out is genuinely painful
-(writing 3 platform rows to cover one market is not painful; 40 locales ×
-6 platforms would be), the simpler mental model wins.
-
 ## An explicit global read (`Dials.global`)
 
 **The idea.** On a varied dial, the bare `Dials.<key>` reader without scope raises by
